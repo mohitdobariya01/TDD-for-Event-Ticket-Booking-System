@@ -141,5 +141,18 @@ describe('Authentication API (/api/auth)', () => {
         .set('Authorization', 'Bearer invalid.token.value');
       expect(res.status).toBe(401);
     });
+
+    it('allows authenticated access with a valid JWT token', async () => {
+      const registerRes = await request(ctx.app).post('/api/auth/register').send({
+        name: 'Valid User',
+        email: 'valid@example.com',
+        password: 'Password123!',
+      });
+
+      const res = await request(ctx.app)
+        .get('/api/events')
+        .set('Authorization', `Bearer ${registerRes.body.token}`);
+      expect(res.status).toBe(200);
+    });
   });
 });

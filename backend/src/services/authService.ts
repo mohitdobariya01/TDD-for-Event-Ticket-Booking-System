@@ -32,6 +32,10 @@ function toPublicUser(user: User): PublicUser {
   return publicUser;
 }
 
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
 /**
  * Handles user registration, authentication, and JWT lifecycle.
  */
@@ -42,7 +46,7 @@ export class AuthService {
   ) {}
 
   async register(input: RegisterInput): Promise<AuthResult> {
-    const normalizedEmail = input.email.trim().toLowerCase();
+    const normalizedEmail = normalizeEmail(input.email);
     const existing = this.userRepository.findByEmail(normalizedEmail);
     if (existing) {
       throw new ConflictError(`A user with email "${normalizedEmail}" already exists`);
@@ -62,7 +66,7 @@ export class AuthService {
   }
 
   async login(input: LoginInput): Promise<AuthResult> {
-    const normalizedEmail = input.email.trim().toLowerCase();
+    const normalizedEmail = normalizeEmail(input.email);
     const user = this.userRepository.findByEmail(normalizedEmail);
     if (!user) {
       throw new UnauthorizedError('Invalid email or password');
