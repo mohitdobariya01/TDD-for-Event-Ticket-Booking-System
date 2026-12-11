@@ -8,6 +8,13 @@ import {
   parseWithSchema,
 } from '../validators/schemas.js';
 
+function requireAuthenticatedUserId(req: AuthenticatedRequest): number {
+  if (!req.user) {
+    throw new UnauthorizedError('Authentication required');
+  }
+  return req.user.userId;
+}
+
 /**
  * HTTP controller for booking tickets, viewing personal bookings, and cancelling bookings.
  */
@@ -16,12 +23,10 @@ export class BookingController {
 
   book = (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
     try {
-      if (!req.user) {
-        throw new UnauthorizedError('Authentication required');
-      }
+      const userId = requireAuthenticatedUserId(req);
       const eventId = parseIdParam(String(req.params.id), 'event ID');
       const { tickets } = parseWithSchema(bookTicketsSchema, req.body);
-      const result = this.bookingService.bookTickets(req.user.userId, eventId, tickets);
+      const result = this.bookingService.bookTickets(userId, eventId, tickets);
       res.status(201).json(result);
     } catch (error) {
       next(error);
@@ -30,10 +35,8 @@ export class BookingController {
 
   listMine = (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
     try {
-      if (!req.user) {
-        throw new UnauthorizedError('Authentication required');
-      }
-      const bookings = this.bookingService.getMyBookings(req.user.userId);
+      const userId = requireAuthenticatedUserId(req);
+      const bookings = this.bookingService.getMyBookings(userId);
       res.status(200).json({ bookings });
     } catch (error) {
       next(error);
@@ -42,11 +45,9 @@ export class BookingController {
 
   cancel = (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
     try {
-      if (!req.user) {
-        throw new UnauthorizedError('Authentication required');
-      }
+      const userId = requireAuthenticatedUserId(req);
       const bookingId = parseIdParam(String(req.params.id), 'booking ID');
-      const result = this.bookingService.cancelBooking(bookingId, req.user.userId);
+      const result = this.bookingService.cancelBooking(bookingId, userId);
       res.status(200).json(result);
     } catch (error) {
       next(error);

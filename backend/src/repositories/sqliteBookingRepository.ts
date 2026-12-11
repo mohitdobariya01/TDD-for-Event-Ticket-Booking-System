@@ -124,16 +124,8 @@ export class SqliteBookingRepository implements IBookingRepository {
     tickets: number,
     nowIso: string
   ): CreateBookingResult {
-    this.db.exec('BEGIN IMMEDIATE;');
-    try {
-      const eventRow = this.db
-        .prepare(
-          `SELECT id, event_code, name, venue, category, date_time,
-                  ticket_price, seats_available, created_at, updated_at
-           FROM events WHERE id = ?`
-        )
-        .get(eventId) as EventRow | undefined;
-
+    return this.runInImmediateTransaction(() => {
+      const eventRow = this.getEventRowById(eventId);
       if (!eventRow) {
         throw new NotFoundError(`Event with ID ${eventId} not found`);
       }
@@ -171,24 +163,14 @@ export class SqliteBookingRepository implements IBookingRepository {
         .run(userId, eventId, tickets, totalPrice, nowIso);
 
       const booking = this.findById(Number(insertResult.lastInsertRowid));
-      const updatedEventRow = this.db
-        .prepare(
-          `SELECT id, event_code, name, venue, category, date_time,
-                  ticket_price, seats_available, created_at, updated_at
-           FROM events WHERE id = ?`
-        )
-        .get(eventId) as EventRow | undefined;
+      const updatedEventRow = this.getEventRowById(eventId);
 
       if (!booking || !updatedEventRow) {
         throw new Error('Failed to load created booking');
       }
 
-      this.db.exec('COMMIT;');
       return { booking, event: mapEventRow(updatedEventRow) };
-    } catch (error) {
-      this.db.exec('ROLLBACK;');
-      throw error;
-    }
+    });
   }
 
   cancelBookingAtomic(
@@ -196,8 +178,7 @@ export class SqliteBookingRepository implements IBookingRepository {
     userId: number,
     nowIso: string
   ): CancelBookingResult {
-    this.db.exec('BEGIN IMMEDIATE;');
-    try {
+    return this.runInImmediateTransaction(() => {
       const booking = this.findById(bookingId);
       if (!booking) {
         throw new NotFoundError(`Booking with ID ${bookingId} not found`);
@@ -211,14 +192,7 @@ export class SqliteBookingRepository implements IBookingRepository {
         throw new ConflictError('Booking is already cancelled');
       }
 
-      const eventRow = this.db
-        .prepare(
-          `SELECT id, event_code, name, venue, category, date_time,
-                  ticket_price, seats_available, created_at, updated_at
-           FROM events WHERE id = ?`
-        )
-        .get(booking.eventId) as EventRow | undefined;
-
+      const eventRow = this.getEventRowById(booking.eventId);
       if (!eventRow) {
         throw new NotFoundError(`Event with ID ${booking.eventId} not found`);
       }
@@ -242,23 +216,35 @@ export class SqliteBookingRepository implements IBookingRepository {
         .run(booking.tickets, nowIso, booking.eventId);
 
       const cancelledBooking = this.findById(bookingId);
-      const updatedEventRow = this.db
-        .prepare(
-          `SELECT id, event_code, name, venue, category, date_time,
-                  ticket_price, seats_available, created_at, updated_at
-           FROM events WHERE id = ?`
-        )
-        .get(booking.eventId) as EventRow | undefined;
+      const updatedEventRow = this.getEventRowById(booking.eventId);
 
       if (!cancelledBooking || !updatedEventRow) {
         throw new Error('Failed to load cancelled booking');
       }
 
-      this.db.exec('COMMIT;');
       return {
         booking: cancelledBooking,
         event: mapEventRow(updatedEventRow),
       };
+    });
+  }
+
+  private getEventRowById(eventId: number): EventRow | undefined {
+    return this.db
+      .prepare(
+        `SELECT id, event_code, name, venue, category, date_time,
+                ticket_price, seats_available, created_at, updated_at
+         FROM events WHERE id = ?`
+      )
+      .get(eventId) as EventRow | undefined;
+  }
+
+  private runInImmediateTransaction<T>(operation: () => T): T {
+    this.db.exec('BEGIN IMMEDIATE;');
+    try {
+      const result = operation();
+      this.db.exec('COMMIT;');
+      return result;
     } catch (error) {
       this.db.exec('ROLLBACK;');
       throw error;
