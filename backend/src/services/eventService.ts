@@ -47,10 +47,7 @@ export class EventService {
   }
 
   createEvent(input: CreateEventDTO): Event {
-    const existing = this.eventRepository.findByEventCode(input.eventCode);
-    if (existing) {
-      throw new ConflictError(`An event with event code "${input.eventCode}" already exists`);
-    }
+    this.assertUniqueEventCode(input.eventCode);
 
     const now = new Date().toISOString();
     return this.eventRepository.create({
@@ -70,12 +67,7 @@ export class EventService {
     const existing = this.getEventById(id);
 
     if (input.eventCode !== undefined) {
-      const codeOwner = this.eventRepository.findByEventCode(input.eventCode);
-      if (codeOwner && codeOwner.id !== existing.id) {
-        throw new ConflictError(
-          `An event with event code "${input.eventCode}" already exists`
-        );
-      }
+      this.assertUniqueEventCode(input.eventCode, existing.id);
     }
 
     const updated = this.eventRepository.update(id, {
@@ -93,6 +85,13 @@ export class EventService {
       throw new NotFoundError(`Event with ID ${id} not found`);
     }
     return updated;
+  }
+
+  private assertUniqueEventCode(eventCode: string, excludeEventId?: number): void {
+    const owner = this.eventRepository.findByEventCode(eventCode);
+    if (owner && owner.id !== excludeEventId) {
+      throw new ConflictError(`An event with event code "${eventCode}" already exists`);
+    }
   }
 
   deleteEvent(id: number): void {

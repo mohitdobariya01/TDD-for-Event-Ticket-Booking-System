@@ -232,6 +232,13 @@ describe('Events API (/api/events)', () => {
         'CONF-1',
       ]);
     });
+
+    it('rejects inverted price ranges with 400 Bad Request', async () => {
+      const res = await request(ctx.app)
+        .get('/api/events/search?minPrice=300&maxPrice=100')
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(res.status).toBe(400);
+    });
   });
 
   describe('PUT /api/events/:id & DELETE /api/events/:id & POST /api/events/:id/add-seats', () => {
