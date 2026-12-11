@@ -46,6 +46,13 @@ export const addSeatsSchema = z.object({
     .min(1, 'Must add at least 1 seat'),
 });
 
+export const bookTicketsSchema = z.object({
+  tickets: z
+    .number({ invalid_type_error: 'Ticket count must be a whole number' })
+    .int('Ticket count must be a whole number')
+    .min(1, 'Must book at least 1 ticket'),
+});
+
 const optionalDateBoundary = (endOfDay: boolean) =>
   z
     .string()

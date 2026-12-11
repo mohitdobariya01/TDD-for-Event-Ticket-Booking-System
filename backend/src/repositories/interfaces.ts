@@ -1,4 +1,10 @@
-import type { Event, User, UserRole } from '../domain/entities.js';
+import type {
+  Booking,
+  BookingWithEvent,
+  Event,
+  User,
+  UserRole,
+} from '../domain/entities.js';
 
 export interface CreateUserInput {
   name: string;
@@ -64,4 +70,33 @@ export interface IEventRepository {
   update(id: number, input: UpdateEventInput): Event | null;
   delete(id: number): boolean;
   addSeats(id: number, seats: number, updatedAt: string): Event | null;
+}
+
+export interface CreateBookingResult {
+  booking: Booking;
+  event: Event;
+}
+
+export interface CancelBookingResult {
+  booking: Booking;
+  event: Event;
+}
+
+/**
+ * Abstraction for booking persistence and atomic seat transactions.
+ */
+export interface IBookingRepository {
+  findById(id: number): Booking | null;
+  findByUserIdWithEvents(userId: number): BookingWithEvent[];
+  createBookingAtomic(
+    userId: number,
+    eventId: number,
+    tickets: number,
+    nowIso: string
+  ): CreateBookingResult;
+  cancelBookingAtomic(
+    bookingId: number,
+    userId: number,
+    nowIso: string
+  ): CancelBookingResult;
 }
